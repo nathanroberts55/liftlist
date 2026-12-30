@@ -1,16 +1,18 @@
 # Distance units & mobility tracking — progress tracker
 
 Tracks the three-release plan for distance entry/units (F-13) and completion/mobility tracking (F-14).
-Update this file as work lands. (`gh` CLI is not authenticated on this machine, so PRs are opened on GitHub manually.)
+Update this file as work lands. `gh` CLI is authenticated as `nathanroberts55`. Pass PR bodies with `--body-file` on PowerShell.
 
 ## Status
 
 | Step | Scope | Branch | Commits | State |
 |---|---|---|---|---|
-| 1 | Decimal distance entry (`2.48 mi`), one-exercise session default on both builders (F-06/F-13) | `fix/distance-entry` | `16c7fcc` | Pushed; PR [#4](https://github.com/nathanroberts55/liftlist/pull/4) into `main` |
-| 2 | Per-exercise distance units (mi/yd/m), canonical metres, `DISTANCE` replaces `WEIGHT_DISTANCE` (F-13), ADR 0008 | `feat/distance-units` (on top of Step 1) | `464c463` + ADR 0008 commit | Pushed to `origin/feat/distance-units`; PR into `main` after PR #4 merges |
-| — | Owner's origin TLS / cert-manager change (ADR 0007) | `feat/distance-units` | `662a433` | Committed on top of Step 2 by owner |
-| 3 | `COMPLETION` ("Mark done") tracking, Mobility muscle group, seeded mobility exercises, mark-all-sets-done, 0s rest default (F-14) | `feat/mobility-tracking` (on top of Step 2) | TBD | In progress |
+| 1 | Decimal distance entry (`2.48 mi`), one-exercise session default on both builders (F-06/F-13) | `fix/distance-entry` | `16c7fcc` (merge `a0813ee`) | **Merged** into `main` via PR [#4](https://github.com/nathanroberts55/liftlist/pull/4); local ruff/pytest on merged `main` green |
+| 2 | Per-exercise distance units (mi/yd/m), canonical metres, `DISTANCE` replaces `WEIGHT_DISTANCE` (F-13), ADR 0008 | `feat/distance-units` | `464c463` + `662a433` + `8d131e1` | Ready for PR into `main`; `main` merged in |
+| - | Owner's origin TLS / cert-manager change (ADR 0007) | `feat/distance-units` | `662a433` | Committed on top of Step 2 by owner |
+| 3 | `COMPLETION` ("Mark done") tracking, Mobility muscle group, seeded mobility exercises, mark-all-sets-done, 0s rest default (F-14), ADR 0009 | `feat/mobility-tracking` | `5333247` | Committed locally on `feat/mobility-tracking`; PR into `main` after Step 2 merges |
+
+Note on CI (2026-12-30): GitHub-hosted `ubuntu-latest` jobs stayed stuck in `queued` with no runner assigned (>20 min) and were cancelled. With owner approval, PRs merge on local green gates (`ruff check .`, `ruff format --check .`, `pytest`) verified on each merge result. Queued CI and Docker publish runs spawned by pushes/merges are cancelled to avoid pile-ups and out-of-order image publishes; re-run Docker publish on `main` once GitHub runners recover.
 
 ## Decisions locked in
 
