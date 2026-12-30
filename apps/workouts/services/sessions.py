@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from apps.exercises.models import Exercise
 from apps.plans.services import scheduling
 
 from ..models import Session, SessionExercise, SetLog
@@ -23,17 +24,21 @@ def _clean_title(title) -> str:
 
 
 def _target_kwargs(item) -> dict:
+    is_completion = item["exercise"].tracking_type == Exercise.TrackingType.COMPLETION
+    rest_seconds = item.get("rest_seconds")
+    if rest_seconds is None:
+        rest_seconds = 0 if is_completion else 90
     return {
         "target_sets": item["target_sets"],
         "planned_sets": item["target_sets"],
-        "rep_min": item.get("rep_min"),
-        "rep_max": item.get("rep_max"),
-        "target_seconds": item.get("target_seconds"),
-        "target_distance_m": item.get("target_distance_m"),
+        "rep_min": None if is_completion else item.get("rep_min"),
+        "rep_max": None if is_completion else item.get("rep_max"),
+        "target_seconds": None if is_completion else item.get("target_seconds"),
+        "target_distance_m": None if is_completion else item.get("target_distance_m"),
         "distance_unit": item["exercise"].default_distance_unit
         if item.get("distance_unit") is None
         else item["distance_unit"],
-        "rest_seconds": item.get("rest_seconds", 90),
+        "rest_seconds": rest_seconds,
     }
 
 

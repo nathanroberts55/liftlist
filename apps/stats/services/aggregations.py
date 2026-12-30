@@ -213,15 +213,17 @@ def weekly_volume(
         week_index = (performed_date - first_monday).days // 7
         if not 0 <= week_index < weeks:
             continue
+        muscle = session_exercise.exercise.primary_muscle
         if metric == "sets":
             value: Decimal | int = 1
         else:
+            if muscle.slug == "mobility":
+                continue
             if session_exercise.exercise.tracking_type != Exercise.TrackingType.WEIGHT_REPS:
                 continue
             if log.weight_lb is None or log.reps is None:
                 continue
             value = log.weight_lb * log.reps
-        muscle = session_exercise.exercise.primary_muscle
         if muscle.pk not in cells:
             cells[muscle.pk] = [0] * weeks
             muscles[muscle.pk] = {

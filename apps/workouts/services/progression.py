@@ -48,6 +48,13 @@ def _same_set(logs: list[SetLog], set_number: int) -> SetLog | None:
 
 def prefill(user, session_exercise: SessionExercise, set_number: int) -> dict:
     """Values for the next set, following PRD F-07."""
+    if session_exercise.exercise.tracking_type == Exercise.TrackingType.COMPLETION:
+        return {
+            "weight_lb": None,
+            "reps": None,
+            "duration_seconds": None,
+            "distance_m": None,
+        }
     last = last_time(
         user,
         session_exercise.exercise,
@@ -112,6 +119,9 @@ def last_time_display(user, session_exercise: SessionExercise) -> str:
     )
     if last is None:
         return ""
+    if session_exercise.exercise.tracking_type == Exercise.TrackingType.COMPLETION:
+        count = sum(1 for log in _done_logs(last))
+        return f"Done ×{count}" if count else ""
     logs = sorted(_done_logs(last), key=lambda log: log.set_number)
     if not logs:
         return ""

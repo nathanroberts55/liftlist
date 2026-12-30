@@ -18,8 +18,19 @@ def other_user(db):
 
 @pytest.fixture
 def muscles(db):
-    """The 12 muscle groups created by the exercises data migration."""
+    """The 13 muscle groups created by the exercises data migrations."""
     return {muscle.name: muscle for muscle in MuscleGroup.objects.all()}
+
+
+@pytest.fixture
+def mobility_exercise(db, muscles):
+    """A global ``COMPLETION`` exercise with Mobility as its primary muscle."""
+    return Exercise.objects.create(
+        user=None,
+        name="Cat-Cow",
+        primary_muscle=muscles["Mobility"],
+        tracking_type=Exercise.TrackingType.COMPLETION,
+    )
 
 
 @pytest.fixture

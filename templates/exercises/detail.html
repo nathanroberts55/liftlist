@@ -98,6 +98,8 @@
           <p class="text-[15px] text-base-content/60">
             {% if exercise.tracking_type == "WEIGHT_REPS" or exercise.tracking_type == "DISTANCE" %}
               Heaviest weight and rep PRs appear here after your first completed workout.
+            {% elif exercise.tracking_type == "COMPLETION" %}
+              Mark done exercises don't track personal records. Completed sets and difficulty appear in each session summary.
             {% else %}
               Personal records are tracked for weight-based exercises.
             {% endif %}

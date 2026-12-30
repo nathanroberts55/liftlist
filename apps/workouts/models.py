@@ -379,6 +379,8 @@ class SetLog(models.Model):
 
         tracking = self.session_exercise.exercise.tracking_type
         unit = self.session_exercise.distance_unit
+        if tracking == Exercise.TrackingType.COMPLETION:
+            return "Done"
         if tracking == Exercise.TrackingType.WEIGHT_REPS:
             weight = _trim_decimal(self.weight_lb) if self.weight_lb is not None else "—"
             return f"{weight} × {self.reps or 0}"

@@ -106,7 +106,10 @@ class SessionItemForm(forms.Form):
                 "class": "ll-input",
                 "x-on:change": (
                     "tracking = $event.target.selectedOptions[0]?.dataset.tracking || ''; "
-                    "unit = $event.target.selectedOptions[0]?.dataset.unit || ''"
+                    "unit = $event.target.selectedOptions[0]?.dataset.unit || ''; "
+                    "if (tracking === 'COMPLETION') { "
+                    'const r = $el.closest("[x-data]")?.querySelector(\'input[name$="rest_seconds"]\'); '
+                    "if (r) r.value = 0; }"
                 ),
             }
         ),
@@ -186,7 +189,10 @@ class SessionItemForm(forms.Form):
         )
         if not self.is_bound:
             self.initial.setdefault("target_sets", 3)
-            self.initial.setdefault("rest_seconds", get_settings(user).default_rest_seconds)
+            if self.selected_tracking == Exercise.TrackingType.COMPLETION:
+                self.initial.setdefault("rest_seconds", 0)
+            else:
+                self.initial.setdefault("rest_seconds", get_settings(user).default_rest_seconds)
 
     def clean(self):
         cleaned = super().clean()
@@ -197,7 +203,11 @@ class SessionItemForm(forms.Form):
         if targets["target_sets"] in (None, ""):
             targets["target_sets"] = 3
         if targets["rest_seconds"] in (None, ""):
-            targets["rest_seconds"] = get_settings(self.user).default_rest_seconds
+            targets["rest_seconds"] = (
+                0
+                if exercise.tracking_type == Exercise.TrackingType.COMPLETION
+                else get_settings(self.user).default_rest_seconds
+            )
         unit = distance_units.normalize_unit(
             cleaned.get("distance_unit") or exercise.default_distance_unit
         )

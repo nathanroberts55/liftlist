@@ -21,6 +21,11 @@ urlpatterns = [
     path("sessions/<int:pk>/skip-set/", views.session_skip_set, name="session_skip_set"),
     path("sessions/<int:pk>/add-set/", views.session_add_set, name="session_add_set"),
     path(
+        "sessions/<int:pk>/mark-all-done/",
+        views.session_mark_all_done,
+        name="session_mark_all_done",
+    ),
+    path(
         "sessions/<int:pk>/skip-exercise/",
         views.session_skip_exercise,
         name="session_skip_exercise",

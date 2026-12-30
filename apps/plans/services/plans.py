@@ -303,7 +303,7 @@ def clean_item_targets(
     target_seconds=None,
     target_distance_m=None,
     distance_unit=None,
-    rest_seconds=90,
+    rest_seconds=None,
 ) -> dict:
     """Validate targets for the exercise's tracking type and normalize them."""
     errors = {}
@@ -366,11 +366,16 @@ def clean_item_targets(
         rep_min = None
         rep_max = None
         seconds = None
+    elif tracking == Exercise.TrackingType.COMPLETION:
+        rep_min = None
+        rep_max = None
+        seconds = None
+        distance = None
     else:
         errors["exercise"] = "That exercise has an unknown tracking type."
 
     if rest is None:
-        rest = 90
+        rest = 0 if tracking == Exercise.TrackingType.COMPLETION else 90
     if errors:
         raise ValidationError(errors)
     return {

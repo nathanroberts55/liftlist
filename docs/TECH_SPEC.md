@@ -136,7 +136,7 @@ SessionExercise ─1:N─ SetLog
 
 | Field | Type | Notes |
 |---|---|---|
-| name | Char(40) unique | Chest, Back, Shoulders, Biceps, Triceps, Forearms, Quads, Hamstrings, Glutes, Calves, Core, Cardio |
+| name | Char(40) unique | Chest, Back, Shoulders, Biceps, Triceps, Forearms, Quads, Hamstrings, Glutes, Calves, Core, Cardio, Mobility (13 groups) |
 | slug | Slug unique | |
 | display_order | PositiveSmallInt | Ordering for UI and chart colors. |
 
@@ -148,7 +148,7 @@ SessionExercise ─1:N─ SetLog
 | name | Char(100) | |
 | primary_muscle | FK(MuscleGroup, PROTECT) | |
 | secondary_muscles | M2M(MuscleGroup) blank | |
-| tracking_type | Char choices | `WEIGHT_REPS`, `BODYWEIGHT`, `TIMED`, `CARDIO`, `DISTANCE` |
+| tracking_type | Char choices | `WEIGHT_REPS`, `BODYWEIGHT`, `TIMED`, `CARDIO`, `DISTANCE`, `COMPLETION` ("Mark done") |
 | default_distance_unit | Char choices | `MI`, `YD`, `M` (default `MI`). Used by `CARDIO`/`DISTANCE` unless an item overrides it. |
 | notes | Text blank | |
 | is_archived | Bool default False | |
@@ -198,7 +198,7 @@ SessionExercise ─1:N─ SetLog
 | target_seconds | PositiveInt null | `TIMED`, `CARDIO`. |
 | target_distance_m | Decimal(12,4) null | Canonical metres. `CARDIO`, `DISTANCE`. |
 | distance_unit | Char choices | `MI`, `YD`, `M`. Snapshot of the display unit. |
-| rest_seconds | PositiveSmallInt | Default from UserSettings. |
+| rest_seconds | PositiveSmallInt | Default from UserSettings; `0` for `COMPLETION` when blank. |
 | notes | Char(200) blank | |
 
 **ScheduledWorkout**
@@ -275,7 +275,7 @@ SessionExercise ─1:N─ SetLog
 | completed_at | DateTime | |
 
 - Constraint: unique (`session_exercise`, `set_number`).
-- Validation per tracking type (PRD §8.2) lives in one function `validate_set_fields(tracking_type, data, *, distance_unit)`, used by the runner and edit forms. `CARDIO` requires at least one of duration or distance; `DISTANCE` requires at least one of distance or steps; weight is optional for `DISTANCE`. Display-unit distance is converted to metres before saving.
+- Validation per tracking type (PRD §8.2) lives in one function `validate_set_fields(tracking_type, data, *, distance_unit)`, used by the runner and edit forms. `CARDIO` requires at least one of duration or distance; `DISTANCE` requires at least one of distance or steps; weight is optional for `DISTANCE`. Display-unit distance is converted to metres before saving. `COMPLETION` returns `weight_lb`, `reps`, `duration_seconds`, and `distance_m` as `None` and keeps only optional `difficulty` (1–10), ignoring any posted measurement keys; its `SetLog.display_value` is `"Done"`.
 
 ## 4. Domain services
 
@@ -314,8 +314,9 @@ Business logic lives in `apps/<app>/services/*.py` as plain functions. Views sta
   4. Superset block: round `r` = min over active members of `logged_count + 1`; return the first member (in order) whose `logged_count + 1 == r`. Members that are complete are skipped.
   5. `rest_after_seconds` for the step = the exercise's `rest_seconds`, except inside a superset: 0 unless this step finishes the round, in which case use the last member's `rest_seconds`.
   6. If this is the final step of the session, rest = 0.
-- `log_set(session, session_exercise, data, client_id) -> SetLog`: validate, idempotent on `client_id`, mark the exercise IN_PROGRESS/DONE.
-- `skip_set`, `add_set` (`target_sets += 1` for this session only), `skip_exercise` (records remaining sets as SKIPPED), `add_exercise` (defaults to 3 sets, blank targets, and the user's default rest).
+- `log_set(session, session_exercise, data, client_id=None) -> SetLog`: validate, idempotent on `client_id`, mark the exercise IN_PROGRESS/DONE.
+- `mark_all_sets_done(session, session_exercise) -> int`: `COMPLETION` only (raises `ValidationError` otherwise, or if the session is not in progress or the `SessionExercise` belongs to another session). Bulk-creates `DONE` SetLogs for `range(next_set_number, target_sets + 1)` with no difficulty and default `client_id` UUIDs, reloads `session_exercise` (so prefetched `sets` caches aren't stale), calls `refresh_status`, and returns the created count. Leaves existing `DONE`/`SKIPPED` rows untouched; a second call with nothing left below `target_sets` returns `0`.
+- `skip_set`, `add_set` (`target_sets += 1` for this session only), `skip_exercise` (records remaining sets as SKIPPED), `add_exercise` (defaults to 3 sets, blank targets, and the user's default rest; for `COMPLETION` clears rep/time/distance targets and defaults `rest_seconds` to `0` when `None`).
 - `reorder(session, ordered_ids)`: completed or fully logged blocks are locked at the top; the remaining blocks move as units, and superset members stay consecutive.
 - `jump_to(session, session_exercise)`: inserts the block directly after the last block that has been started (status `IN_PROGRESS`/`DONE`/`SKIPPED` or any logged set). The ▲▼ `move_exercise` helper is the non-drag fallback.
 - `finish_session(session, now)`: records `SKIPPED` for every remaining planned set, marks an exercise `DONE` when it has at least one completed set and `SKIPPED` otherwise, sets status COMPLETED and `completed_at`, then calls `resolve_status_on_complete`.
@@ -323,7 +324,7 @@ Business logic lives in `apps/<app>/services/*.py` as plain functions. Views sta
 
 ### 4.3 `workouts/services/sessions.py`
 
-- `start_unscheduled_session(user, *, title, tag_ids=(), items) -> Session`: validates the title and at least one exercise, applies default tags when none are passed, snapshots each item into a `SessionExercise`, and creates an `IN_PROGRESS` unscheduled session. A second in-progress session is refused.
+- `start_unscheduled_session(user, *, title, tag_ids=(), items) -> Session`: validates the title and at least one exercise, applies default tags when none are passed, snapshots each item into a `SessionExercise`, and creates an `IN_PROGRESS` unscheduled session. A second in-progress session is refused. `_target_kwargs` snapshots targets per item: for `COMPLETION` it keeps `target_sets`, clears `rep_min`/`rep_max`/`target_seconds`/`target_distance_m`, and defaults `rest_seconds` to `0` when `None`.
 - `create_retro_session(user, *, title, performed_date, start_time=None, duration_seconds=None, tag_ids=(), items) -> Session`: records a completed `is_retro_log` session for today or a past date; future dates are rejected. `started_at`/`completed_at` are derived from the date, optional start time, and duration.
 - `update_session_metadata(user, session, *, title, performed_date, tag_ids=())`: renames, re-dates, and re-tags a session, then calls `scheduling.recompute_status_after_session_change` when the performed date moves so the linked `ScheduledWorkout` becomes `COMPLETED`, `MADE_UP`, `PENDING`, or `MISSED` as appropriate.
 - `delete_session(user, session, *, today=None)`: deletes a session and recomputes its linked `ScheduledWorkout` status.
@@ -348,10 +349,10 @@ Business logic lives in `apps/<app>/services/*.py` as plain functions. Views sta
 ### 4.6 `workouts/services/progression.py`
 
 - `last_time(user, exercise, plan_day=None, *, exclude_session=None) -> SessionExercise | None`: the most recent COMPLETED session's SessionExercise for the exercise, preferring the same `plan_day`, excluding the current session.
-- `prefill(user, session_exercise, set_number) -> dict`: rules in PRD F-07. Targets are the fallback when there is no history; the same set number is preferred, otherwise the last completed set's weight.
-- `increase_flag(session_exercise) -> bool`: tracking type in (`WEIGHT_REPS`, `BODYWEIGHT`) and `rep_max` set; non-extra DONE sets count ≥ `planned_sets`; all non-extra DONE sets have `reps >= rep_max`.
+- `prefill(user, session_exercise, set_number) -> dict`: rules in PRD F-07. Targets are the fallback when there is no history; the same set number is preferred, otherwise the last completed set's weight. Returns all-`None` values for `COMPLETION`.
+- `increase_flag(session_exercise) -> bool`: tracking type in (`WEIGHT_REPS`, `BODYWEIGHT`) and `rep_max` set; non-extra DONE sets count ≥ `planned_sets`; all non-extra DONE sets have `reps >= rep_max`. Never true for `COMPLETION`.
 - `flag_for_upcoming(user, exercise, plan_day) -> bool` = `increase_flag(last_time(...))`.
-- `last_time_display(user, session_exercise) -> str`: compact `Last:` values per tracking type for the set screen.
+- `last_time_display(user, session_exercise) -> str`: compact `Last:` values per tracking type for the set screen (`"Done ×N"` for `COMPLETION`, where `N` is the previous `DONE` set count, or `""` if none).
 
 ### 4.7 `workouts/services/records.py`
 
@@ -360,13 +361,13 @@ Business logic lives in `apps/<app>/services/*.py` as plain functions. Views sta
 
 ### 4.8 `workouts/services/summary.py`
 
-`build_summary(session) -> Summary` dataclass with all PRD F-08 fields. Tonnage counts DONE sets of type `WEIGHT_REPS` (weight × reps). Comparison session: the previous COMPLETED session with the same `plan_day` (scheduled) or same `title` (unscheduled).
+`build_summary(session) -> Summary` dataclass with all PRD F-08 fields. Tonnage (`session_volume` and `build_summary`) counts DONE `WEIGHT_REPS` sets (weight × reps) and excludes exercises with `primary_muscle.slug == "mobility"`. Comparison session: the previous COMPLETED session with the same `plan_day` (scheduled) or same `title` (unscheduled). Set totals (`done_sets`/`skipped_sets`/`extra_sets`), `_muscle_rows` ("Muscle groups worked", Mobility included), and `_average_difficulty` count Mobility and `COMPLETION` sets normally.
 
 ### 4.9 `stats/services/aggregations.py`
 
 - `top_set_series(user, exercise, since=None)`: per session date, the max weight across every session that day, with its reps/distance and every set for the tooltip.
 - `top_set_chart(user, exercise, range_key="3m", today=None)`: Chart.js-ready labels/values/tooltips for the Progress tab and exercise detail.
-- `weekly_volume(user, weeks=8, metric="sets"|"tonnage", *, tag_include=None, tag_exclude=None, today=None)`: grouped by ISO week (Monday start) × primary muscle group, using the primary muscle only. Tonnage counts DONE `WEIGHT_REPS` sets.
+- `weekly_volume(user, weeks=8, metric="sets"|"tonnage", *, tag_include=None, tag_exclude=None, today=None)`: grouped by ISO week (Monday start) × primary muscle group, using the primary muscle only. `sets` counts all DONE sets (Mobility included under Mobility); `tonnage` counts DONE `WEIGHT_REPS` sets and skips `primary_muscle.slug == "mobility"`.
 - `record_table(user, *, query="", muscle_slug="")`: visible weighted exercises with at least one record, plus `recent_sessions` and `weighted_exercises`.
 - `adherence(plan)`: re-exported from `workouts/services/summary.py`; counts by status (excluding PENDING) plus the streak (PRD F-08).
 - The History calendar (`calendar_month`) stays in `workouts/services/history.py`; Stats links to it instead of duplicating it.
@@ -405,6 +406,7 @@ All views use `LoginRequiredMixin` / `@login_required` except login and healthz.
 | GET | `/sessions/<id>/run/` | runner page | Renders the current step or completion card. `?panel=menu|reorder|jump|add` renders a sheet; HTMX returns only `#runner`. |
 | POST | `/sessions/<id>/sets/` | log set | HTMX: rest overlay plus the next step, or the completion card. Plain POST: redirect with rest skipped. |
 | POST | `/sessions/<id>/skip-set/`, `/add-set/`, `/skip-exercise/`, `/add-exercise/`, `/reorder/`, `/move-exercise/`, `/jump/<se_id>/` | runner actions | Each returns `#runner` for HTMX and redirects otherwise. |
+| POST | `/sessions/<id>/mark-all-done/` | session_mark_all_done | `COMPLETION` runner action: `exercise` (SessionExercise pk) marks all remaining planned sets `DONE`. Scoped to `request.user` (404 for another user's session or `SessionExercise` id); service `ValidationError` flashes a message. Returns `_runner_swap` (`#runner` outerHTML) for HTMX, else redirects to `session_run`. |
 | GET | `/sessions/<id>/picker/?q=` | exercise picker partial | HTMX search for the add-exercise sheet. |
 | POST | `/sessions/<id>/finish/`, `/discard/` | | Finish returns the completion card (or redirects). Discard asks for a server-rendered confirmation page first. |
 | GET | `/sessions/<id>/` | summary / detail | Shows the session's snapshot targets, tags, sets, and edit/delete actions. An in-progress session links to the runner instead of showing set forms. |
@@ -493,8 +495,8 @@ Adding any other dependency requires an ADR (see AGENTS.md).
 
 ## 9. Seed data
 
-- `seed/exercises.json`: list of `{name, primary, secondary[], tracking_type, default_distance_unit?}`. Sled Push, Sled Pull, and Farmer's Carry use `DISTANCE` with `YD`; cardio exercises default to `MI`.
-- Muscle groups are created by a **data migration** in `exercises` (stable, required for FKs).
+- `seed/exercises.json` (106 entries): list of `{name, primary, secondary[], tracking_type, default_distance_unit?}`. Sled Push, Sled Pull, and Farmer's Carry use `DISTANCE` with `YD`; cardio exercises default to `MI`. Ten mobility entries use `primary: "Mobility"` and `tracking_type: "COMPLETION"` (secondary muscles from existing groups only; no banded walks/slides): World's Greatest Stretch, 90/90 Hip Switch, Couch Stretch, Cat-Cow, Thoracic Open Book, Pigeon Pose, Deep Squat Hold, Knee-to-Wall Ankle Stretch, Cross-Body Shoulder Stretch, Pec Doorway Stretch.
+- All 13 muscle groups are created by **data migrations** in `exercises` (stable, required for FKs). Migration `0005_add_mobility_muscle_group` upserts `Mobility` (`slug="mobility"`, `display_order=13`) so existing databases gain it during `migrate`, before `entrypoint.sh` runs `seed_exercises`. Migration `0004_completion_tracking_type` adds `COMPLETION` to `Exercise.tracking_type` choices.
 - `python manage.py seed_exercises`: idempotent upsert by name for `user IS NULL` rows. It never deletes and never overwrites user archives. Runs in `entrypoint.sh` after `migrate`.
 
 ## 10. Containers and deployment
@@ -574,7 +576,8 @@ Restore: `pg_restore -c -U liftlist -d liftlist <file>.dump`. A k8s `CronJob` is
   - progression: last-time preference (same plan day first), prefill fallbacks, increase flag (PRD AC cases, extra sets ignored, skipped sets block the flag)
   - records: heaviest weight, rep PR rules (first use of a weight is not a rep PR)
   - summary + aggregations: tonnage, weekly volume grouping, adherence, streak
-  - set validation per tracking type (including `CARDIO` with duration-only, distance-only, and neither; `DISTANCE` with steps-only and neither), idempotent `client_id`
+  - set validation per tracking type (including `CARDIO` with duration-only, distance-only, and neither; `DISTANCE` with steps-only and neither; `COMPLETION` storing difficulty only and clearing measurement fields), idempotent `client_id`
+  - `COMPLETION` runner flow: `mark_all_sets_done` (fresh, partial after skips, idempotent second call, extra sets, wrong tracking type, foreign/mismatched session exercise, finished session), 0 s rest default (blank vs explicit non-zero rest), snapshot immutability, Mobility sets in summary/`weekly_volume(sets)` with 0 tonnage and no PRs/flags/charts, view POST-only/auth/user-isolation tests, and seed/muscle-group counts (13 groups, 106 exercises)
   - distance units: metre round-trips for `2.48 mi` / `15 yd` / `400 m`, unit snapshots, and form overrides
   - unscheduled/retro builders: one-exercise session, `add_row` re-render, distance values with decimal precision (e.g. `2.48`)
 - **View tests:** auth required on every route, user data isolation (user B gets 404 on user A's objects), runner happy path via the test client.

@@ -66,6 +66,7 @@ class Exercise(models.Model):
         TIMED = "TIMED", "Timed"
         CARDIO = "CARDIO", "Cardio"
         DISTANCE = "DISTANCE", "Distance"
+        COMPLETION = "COMPLETION", "Mark done"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,

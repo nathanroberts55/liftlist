@@ -7,14 +7,14 @@ from django.core.management.base import CommandError
 
 from apps.exercises.models import Exercise, ExerciseArchive, MuscleGroup
 
-REAL_SEED_COUNT = 96
+REAL_SEED_COUNT = 106
 
 
 @pytest.mark.django_db
 def test_seed_creates_the_full_library():
     call_command("seed_exercises", stdout=StringIO())
 
-    assert MuscleGroup.objects.count() == 12
+    assert MuscleGroup.objects.count() == 13
     assert Exercise.objects.filter(user__isnull=True).count() == REAL_SEED_COUNT
     bench = Exercise.objects.get(name="Barbell Bench Press")
     assert bench.primary_muscle.name == "Chest"
@@ -23,6 +23,20 @@ def test_seed_creates_the_full_library():
         "Shoulders",
         "Triceps",
     }
+
+
+@pytest.mark.django_db
+def test_seed_adds_mobility_completion_exercises_without_banded_walks():
+    call_command("seed_exercises", stdout=StringIO())
+
+    mobility = Exercise.objects.filter(primary_muscle__slug="mobility", user__isnull=True)
+    assert mobility.count() == 10
+    assert set(mobility.values_list("tracking_type", flat=True)) == {
+        Exercise.TrackingType.COMPLETION
+    }
+    names = set(mobility.values_list("name", flat=True))
+    assert "Cat-Cow" in names
+    assert not any("band" in name.lower() for name in names)
 
 
 @pytest.mark.django_db
