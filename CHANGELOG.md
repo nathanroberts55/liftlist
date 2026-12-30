@@ -52,7 +52,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - Library services (`apps/exercises/services/library.py`) for listing, grouping, name validation, and create/update/archive/restore, with unit tests; model, form, view, user-isolation, and seed-command tests.
 
 ### Changed
-- PRD §6/§8.2/§9, DESIGN §7.5/§7.7, and TECH_SPEC §3–§4 now describe distance units, the `DISTANCE` tracking type, canonical metre storage, and the `units` service.
+- PRD §6/§8.2/§9, DESIGN §7.5/§7.7, and TECH_SPEC §3–§4 now describe distance units, the `DISTANCE` tracking type, canonical metre storage, and the `units` service. ADR 0008 records canonical metre storage, per-item snapshotted distance units, and `DISTANCE`.
 - Unscheduled-session builders (F-06) now start with one exercise row. A session may contain exactly one exercise, and blank extra rows are no longer browser-required, so **Log past workout** and **Plan & start now** both save a single-exercise session.
 - M6 polish (in progress, Step 1): `components/empty_state.html` supports a compact nested variant and consistent actions; plan-day “no exercises” and workout exercise picker empty/no-match states are clearer, with a library link from the runner picker.
 - M6 polish (Step 2, iPad/≥768px layouts): library muscle-filter scroll padding now matches `md:px-6` content padding to prevent horizontal bleed; unauthenticated/auth pages use consistent iPad horizontal padding; exercise detail actions lay out side by side on small/tablet widths; Today “On your own” actions use a two-column grid on `sm+` while preserving the in-progress state. Runner remains centered at 480px and phone layout is unchanged.
