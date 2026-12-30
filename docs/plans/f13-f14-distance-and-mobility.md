@@ -10,7 +10,7 @@ Update this file as work lands. `gh` CLI is authenticated as `nathanroberts55`. 
 | 1 | Decimal distance entry (`2.48 mi`), one-exercise session default on both builders (F-06/F-13) | `fix/distance-entry` | `16c7fcc` (merge `a0813ee`) | **Merged** into `main` via PR [#4](https://github.com/nathanroberts55/liftlist/pull/4) |
 | 2 | Per-exercise distance units (mi/yd/m), canonical metres, `DISTANCE` replaces `WEIGHT_DISTANCE` (F-13), ADR 0008 | `feat/distance-units` | `464c463` + `8d131e1` (merge `a72d6bf`, plus `fcf9432` tracker) | **Merged** into `main` via PR [#5](https://github.com/nathanroberts55/liftlist/pull/5); local ruff + 523 tests green on merged tree |
 | — | Owner's origin TLS / cert-manager change (ADR 0007) | `feat/distance-units` | `662a433` | Included in `main` via PR #5 (preserved, not force-pushed) |
-| 3 | `COMPLETION` ("Mark done") tracking, Mobility muscle group, 10 seeded mobility exercises, mark-all-sets-done, 0s rest default (F-14), ADR 0009 | `feat/mobility-tracking` | `5333247` | PR_STEP3_PLACEHOLDER |
+| 3 | `COMPLETION` ("Mark done") tracking, Mobility muscle group, 10 seeded mobility exercises, mark-all-sets-done, 0s rest default (F-14), ADR 0009 | `feat/mobility-tracking` | `5333247` | **PR [#6](https://github.com/nathanroberts55/liftlist/pull/6)** open into main; local ruff + 549 tests green on merged tree |
 
 ## Decisions locked in
 
