@@ -68,7 +68,7 @@ These terms are used consistently in all docs, code, and UI.
 | **Session** | An actual workout performed (or in progress). Either linked to a Scheduled Workout, or **unscheduled**. |
 | **Unscheduled Session** | A session not generated from the plan, such as PT or an extra workout. Can be run live or logged after the fact. |
 | **Session Exercise** | A snapshot of an exercise inside a Session, with its targets copied at start time so plan edits never change history. |
-| **Set Log** | One recorded set: weight, reps, duration, distance, steps, difficulty (as applicable). |
+| **Set Log** | One recorded set: weight, reps, duration, distance, steps, difficulty (as applicable) — or, for `COMPLETION`, just done status plus optional difficulty. |
 | **Distance unit** | The unit a distance is shown in: miles (`MI`), yards (`YD`), or metres (`M`). Chosen per exercise and snapshotted onto Plan Items and Session Exercises. Stored canonically in metres. |
 | **Working set** | Any logged set. (Warm-ups are not tracked in v1, so every logged set counts as a working set.) |
 | **Missed** | A Scheduled Workout whose date passed without being completed on that date. |
@@ -78,7 +78,7 @@ These terms are used consistently in all docs, code, and UI.
 | **Volume** | Two measures: **sets** (count of completed working sets) and **tonnage** (Σ weight × reps). |
 | **Difficulty** | Per-set rating from 1 (very easy) to 10 (max effort). Optional. |
 | **Tag** | A user-defined label on Sessions (e.g., "PT") used for filtering. |
-| **Tracking type** | How an exercise is measured. Controls which fields appear when logging a set. See §8.2. |
+| **Tracking type** | How an exercise is measured. Controls which fields appear when logging a set. See §8.2. `COMPLETION` ("Mark done") logs completion only. |
 
 ## 7. Feature list and IDs
 
@@ -99,6 +99,7 @@ Feature IDs are referenced in commits, PRs, tests, and docs (e.g., `feat(runner)
 | F-11 | Settings (theme, default rest, timer sound, default tags, tag management) | ✅ |
 | F-12 | Installable web app (home-screen icon, standalone display) | ✅ |
 | F-13 | Distance entry and units (any decimal, mi/yd/m per exercise) | 🚧 |
+| F-14 | Completion ("Mark done") tracking and Mobility muscle group | 🚧 |
 
 ## 8. Functional requirements
 
@@ -119,25 +120,24 @@ Each requirement has acceptance criteria (AC). "User" means the logged-in user. 
 
 #### 8.1 Muscle groups (fixed, seeded)
 
-Chest, Back, Shoulders, Biceps, Triceps, Forearms, Quads, Hamstrings, Glutes, Calves, Core, Cardio.
+Chest, Back, Shoulders, Biceps, Triceps, Forearms, Quads, Hamstrings, Glutes, Calves, Core, Cardio, Mobility (13 groups; Mobility is added by data migration and defaults to `display_order` 13).
 
 #### 8.2 Tracking types
 
-| Type | Set fields | Required | Example |
-|---|---|---|---|
-| `WEIGHT_REPS` | weight (lb), reps | both | Squat |
-| `BODYWEIGHT` | reps, added weight (lb) | reps | Pull-up |
-| `TIMED` | duration (sec), added weight (lb) | duration | Plank |
-| `CARDIO` | duration (min:sec), distance (exercise unit) | duration or distance | Walk, Run |
-| `DISTANCE` | distance (exercise unit), steps, weight (lb) | distance or steps | Sled push, Farmer's carry |
+| Type | Label | Set fields | Required | Example |
+|---|---|---|---|---|
+| `WEIGHT_REPS` | Weight × Reps | weight (lb), reps | both | Squat |
+| `BODYWEIGHT` | Bodyweight | reps, added weight (lb) | reps | Pull-up |
+| `TIMED` | Timed | duration (sec), added weight (lb) | duration | Plank |
+| `CARDIO` | Cardio | duration (min:sec), distance (exercise unit) | duration or distance | Walk, Run |
+| `DISTANCE` | Distance | distance (exercise unit), steps, weight (lb) | distance or steps | Sled push, Farmer's carry |
+| `COMPLETION` | Mark done | none — logs as "Done" with optional difficulty | nothing (one tap logs Done) | Cat-Cow, Couch Stretch |
 
-Every set may also have a difficulty rating (1–10, optional). Each exercise has a
-default distance unit (miles, yards, or metres); `CARDIO` defaults to miles and
-carries to their own unit by default.
+Every set may also have a difficulty rating (1–10, optional). `COMPLETION` is the one exception that never stores weight, reps, duration, or distance: its only per-set input is optional difficulty, and its only targets are sets (see F-14). Each exercise has a default distance unit (miles, yards, or metres) used by `CARDIO` and `DISTANCE` unless an item overrides it; `CARDIO` defaults to miles and carries/sleds default to yards.
 
 #### Requirements
 
-- The library ships with ~90 seeded common exercises (`seed/exercises.json`), each with a primary muscle group, optional secondary groups, and a tracking type.
+- The library ships with 106 seeded exercises (`seed/exercises.json`) — 96 strength/cardio/carry exercises plus 10 mobility exercises (`Mobility` primary, `COMPLETION` tracking) — each with a primary muscle group, optional secondary groups, and a tracking type.
 - The user can add custom exercises: name, primary muscle group, optional secondary groups, tracking type, optional notes.
 - The user can edit or archive custom exercises. Seeded exercises can be archived (hidden) but not deleted. Archived exercises stay in history.
 - The library screen groups exercises by primary muscle group, with search.
@@ -163,7 +163,8 @@ carries to their own unit by default.
     - `TIMED`: sets, target seconds
     - `CARDIO`: target duration and/or distance (1 set)
     - `DISTANCE`: sets, optional target distance
-  - rest seconds (defaults to the user's default rest setting)
+    - `COMPLETION`: sets only (no rep, time, or distance targets)
+  - rest seconds (defaults to the user's default rest setting; `0` for `COMPLETION` when blank)
   - optional superset group
   - optional notes (cues)
 - Supersets: the user selects 2+ consecutive items and taps **Superset**. Items share a group label (A, B, C…) and display grouped.
@@ -216,7 +217,7 @@ The core gym flow. Phone-first and fast.
 - Input fields depend on tracking type (§8.2), pre-filled per F-07.
 - Steppers (−/+) beside weight (5 lb step) and reps (1 step). Fields are also directly typeable.
 - Difficulty selector 1–10 (optional; tap to select, tap again to clear).
-- Buttons: **Submit** (primary), **+ Add set**, **Skip set**.
+- Buttons: **Submit** (primary), **+ Add set**, **Skip set**. For `COMPLETION` exercises the primary button reads **Mark done** and a full-width secondary button **Mark all sets done** sits below it (see F-14).
 - Completed sets for the current exercise are listed below, each with an edit (✎) action.
 
 **After Submit**
@@ -298,10 +299,10 @@ Shown after finishing; also reachable from History.
 |---|---|
 | Duration | `completed_at − started_at` (for retro logs: the entered duration, if any). |
 | Sets | Completed sets vs planned (e.g., "14 of 16 · +1 extra · 2 skipped"). |
-| Total volume | Tonnage for this session, with % change vs the last completed session of the same Plan Day (scheduled) or same title (unscheduled). |
-| PRs hit | List of new PRs set this session (heaviest weight, most reps at a weight). |
-| Ready to increase | Exercises that earned an increase flag this session. |
-| Muscle groups worked | Sets per primary muscle group (chips or small horizontal bar chart). |
+| Total volume | Tonnage for this session, with % change vs the last completed session of the same Plan Day (scheduled) or same title (unscheduled). Mobility exercises contribute 0 tonnage. |
+| PRs hit | List of new PRs set this session (heaviest weight, most reps at a weight). `COMPLETION` exercises never produce PRs. |
+| Ready to increase | Exercises that earned an increase flag this session. `COMPLETION` exercises are never flagged. |
+| Muscle groups worked | Sets per primary muscle group (chips or small horizontal bar chart). Mobility sets count here, and Mobility sets count in weekly volume `sets`. |
 | Average difficulty | Mean of rated sets (hidden if none rated). |
 | Adherence | For the active plan: completed on time / made up / missed, and current streak. |
 
@@ -379,6 +380,29 @@ Shown after finishing; also reachable from History.
 - A `CARDIO` set with neither duration nor distance is rejected with a clear message.
 - A `DISTANCE` set with steps and no distance saves; one with neither distance nor steps is rejected.
 
+### F-14 Completion ("Mark done") tracking and mobility
+
+- `COMPLETION` (user-facing label **Mark done**) is a sixth tracking type for mobility, stretching, and similar flow work.
+- **Targets:** `COMPLETION` Plan Items, ad-hoc session items, and session snapshots store `target_sets` only — rep min/max, target duration, and target distance are cleared and never shown on the item forms. Distance unit is irrelevant to `COMPLETION` sets.
+- **Rest default:** rest defaults to `0` seconds for `COMPLETION` items (Plan Items, unscheduled/retro session items, and runner **Add exercise**) when rest is left blank. An explicitly entered non-zero rest is preserved and runs the timer as usual. Because default rest is 0, marking a set done normally advances immediately to the next set with no rest overlay.
+- **One-tap logging:** in the runner, `COMPLETION` shows no weight, reps, time, or distance inputs — only the optional 1–10 difficulty selector and a cue to mark the set done. Tapping **Mark done** logs the current set as `DONE` (`display_value` `"Done"`, weight/reps/duration/distance all `NULL`, difficulty saved if chosen). Already-logged sets still list as `Set N Done` below.
+- **Mark all sets done:** a separate **Mark all sets done** action logs every remaining unlogged set of that Session Exercise (`next_set_number` through `target_sets`) as `DONE` in one request, without difficulty. It leaves sets already logged `DONE` or `SKIPPED` untouched, never marks the exercise `SKIPPED`, and is a safe no-op when `target_sets` sets are already logged. Adding extra sets with **Add set** raises `target_sets`, so **Mark all sets done** covers them too.
+- **Seeded mobility:** **Mobility** is the 13th fixed muscle group (seeded by data migration `exercises.0005`, `slug="mobility"`, `display_order=13`) so existing databases gain it on `migrate`. `seed_exercises` seeds 10 new `Mobility`/`COMPLETION` exercises (106 global exercises total, listed in ADR 0009 and TECH_SPEC §9). No banded walk or banded slide exercises are seeded. Users can also create custom `COMPLETION` exercises in any muscle group and choose Mark done on existing custom exercises.
+- **History and progression display:** summary target text is `"N sets"`, runner goal label is `"Goal N sets"`, last-time line shows `"Done ×N"` (number of `DONE` sets last time), and pre-fill values are all empty.
+- **Volume, PRs, flags, and charts:**
+  - Mobility sets count toward session set totals ("Sets" card), sets per muscle group on the summary ("Muscle groups worked" under Mobility when primary), and weekly volume with `metric=sets` under Mobility.
+  - Exercises with primary muscle Mobility contribute `0` to tonnage — in session tonnage, tonnage comparison, and weekly volume `metric=tonnage` — even if a weight were somehow present on a log.
+  - `COMPLETION` exercises never earn weight or rep PRs, never get an increase flag, and never plot on weight-over-time charts.
+- Non-goals in §4 are unchanged.
+
+**AC**
+- Adding a `Mobility` `COMPLETION` Plan Item with rest left blank saves `target_sets` and `rest_seconds = 0`; explicitly entering `30` rest saves `30`. Rep/time/distance fields are not required and are cleared if posted.
+- Tapping **Mark done** with no inputs logs a `DONE` set with all measurement fields `NULL` and advances to the next set immediately (no rest timer when rest is 0).
+- Choosing difficulty `7` and tapping **Mark done** saves `difficulty = 7` on that set and `"Done"` as its display value.
+- On a 3-set `COMPLETION` exercise with set 1 already done and set 2 skipped, **Mark all sets done** logs only set 3 as `DONE` without difficulty, keeps set 1 and skipped set 2 unchanged, and tapping it again creates nothing.
+- A 10-exercise seed run leaves 13 muscle groups and 106 global exercises, and re-running seed creates no duplicates. Migration `0005` creates Mobility on an existing database that previously had 12 groups.
+- A finished session containing 3 Mobility sets and 1 `WEIGHT_REPS` set of `100 lb × 5` shows 4 done sets, Mobility with 3 sets in Muscle groups worked, and total tonnage `500`. Weekly volume `sets` includes Mobility (3); weekly volume `tonnage` does not include Mobility. No PRs or increase flags reference the `COMPLETION` exercise.
+
 ## 9. Non-functional requirements
 
 | Area | Requirement |
@@ -394,7 +418,7 @@ Shown after finishing; also reachable from History.
 
 ## 10. v1 scope (definition of "usable at the gym")
 
-Planning (F-02, F-03), Scheduling (F-04), Runner + rest timer (F-05), Editing (F-09), Data displays (F-08, F-10), plus F-01, F-06, F-07, F-11, F-12, and F-13.
+Planning (F-02, F-03), Scheduling (F-04), Runner + rest timer (F-05), Editing (F-09), Data displays (F-08, F-10), plus F-01, F-06, F-07, F-11, F-12, F-13, and F-14.
 
 ## 11. Future (not v1)
 

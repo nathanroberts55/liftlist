@@ -21,7 +21,7 @@ targets that do not apply; every field still submits when JavaScript is off.
   {% endif %}
 
   <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-    <div x-show="['WEIGHT_REPS','BODYWEIGHT','TIMED','DISTANCE'].includes(tracking)">
+    <div x-show="['WEIGHT_REPS','BODYWEIGHT','TIMED','DISTANCE','COMPLETION'].includes(tracking)">
       <label for="{{ form.target_sets.id_for_label }}" class="mb-1.5 block text-sm font-medium">{{ form.target_sets.label }}</label>
       {{ form.target_sets }}
       {% for error in form.target_sets.errors %}<p class="mt-1.5 text-sm text-error" role="alert">{{ error }}</p>{% endfor %}

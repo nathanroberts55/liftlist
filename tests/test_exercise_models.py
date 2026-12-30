@@ -31,6 +31,7 @@ def test_muscle_groups_are_seeded_in_prd_order(muscles):
         "Calves",
         "Core",
         "Cardio",
+        "Mobility",
     ]
 
 

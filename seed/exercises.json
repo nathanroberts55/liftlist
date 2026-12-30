@@ -696,5 +696,93 @@
     ],
     "tracking_type": "DISTANCE",
     "default_distance_unit": "YD"
+  },
+  {
+    "name": "World's Greatest Stretch",
+    "primary": "Mobility",
+    "secondary": [
+      "Glutes",
+      "Back",
+      "Hamstrings"
+    ],
+    "tracking_type": "COMPLETION"
+  },
+  {
+    "name": "90/90 Hip Switch",
+    "primary": "Mobility",
+    "secondary": [
+      "Glutes"
+    ],
+    "tracking_type": "COMPLETION"
+  },
+  {
+    "name": "Couch Stretch",
+    "primary": "Mobility",
+    "secondary": [
+      "Quads",
+      "Glutes"
+    ],
+    "tracking_type": "COMPLETION"
+  },
+  {
+    "name": "Cat-Cow",
+    "primary": "Mobility",
+    "secondary": [
+      "Back",
+      "Core"
+    ],
+    "tracking_type": "COMPLETION"
+  },
+  {
+    "name": "Thoracic Open Book",
+    "primary": "Mobility",
+    "secondary": [
+      "Back",
+      "Shoulders"
+    ],
+    "tracking_type": "COMPLETION"
+  },
+  {
+    "name": "Pigeon Pose",
+    "primary": "Mobility",
+    "secondary": [
+      "Glutes"
+    ],
+    "tracking_type": "COMPLETION"
+  },
+  {
+    "name": "Deep Squat Hold",
+    "primary": "Mobility",
+    "secondary": [
+      "Quads",
+      "Glutes"
+    ],
+    "tracking_type": "COMPLETION"
+  },
+  {
+    "name": "Knee-to-Wall Ankle Stretch",
+    "primary": "Mobility",
+    "secondary": [
+      "Calves"
+    ],
+    "tracking_type": "COMPLETION"
+  },
+  {
+    "name": "Cross-Body Shoulder Stretch",
+    "primary": "Mobility",
+    "secondary": [
+      "Shoulders",
+      "Back"
+    ],
+    "tracking_type": "COMPLETION"
+  },
+  {
+    "name": "Pec Doorway Stretch",
+    "primary": "Mobility",
+    "secondary": [
+      "Chest",
+      "Shoulders"
+    ],
+    "tracking_type": "COMPLETION"
   }
 ]

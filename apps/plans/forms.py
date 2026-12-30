@@ -213,14 +213,21 @@ class PlanItemForm(forms.ModelForm):
             {
                 "x-on:change": (
                     "tracking = $event.target.selectedOptions[0]?.dataset.tracking || ''; "
-                    "unit = $event.target.selectedOptions[0]?.dataset.unit || ''"
+                    "unit = $event.target.selectedOptions[0]?.dataset.unit || ''; "
+                    "if (tracking === 'COMPLETION') { "
+                    'const r = $el.closest("[x-data]")?.querySelector(\'input[name$="rest_seconds"]\'); '
+                    "if (r) r.value = 0; }"
                 )
             }
         )
         self.fields["notes"].required = False
+        self.fields["rest_seconds"].required = False
         if self.instance.pk is None:
             self.initial.setdefault("target_sets", 3)
-            self.initial.setdefault("rest_seconds", get_settings(user).default_rest_seconds)
+            if self.selected_tracking == Exercise.TrackingType.COMPLETION:
+                self.initial.setdefault("rest_seconds", 0)
+            else:
+                self.initial.setdefault("rest_seconds", get_settings(user).default_rest_seconds)
         elif not self.is_bound:
             self.initial.setdefault(
                 "target_distance",

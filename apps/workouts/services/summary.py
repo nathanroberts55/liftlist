@@ -116,14 +116,15 @@ def format_volume(value: Decimal) -> str:
 
 
 def session_volume(session: Session) -> Decimal:
-    """Tonnage: DONE ``WEIGHT_REPS`` sets only (weight × reps)."""
+    """Tonnage: DONE ``WEIGHT_REPS`` sets only (weight × reps), never Mobility."""
     logs = SetLog.objects.filter(
         session_exercise__session=session,
         session_exercise__exercise__tracking_type=Exercise.TrackingType.WEIGHT_REPS,
         status=SetLog.Status.DONE,
         weight_lb__isnull=False,
         reps__isnull=False,
-    ).values_list("weight_lb", "reps")
+    ).exclude(session_exercise__exercise__primary_muscle__slug="mobility")
+    logs = logs.values_list("weight_lb", "reps")
     return sum((weight * reps for weight, reps in logs), Decimal("0"))
 
 
@@ -270,7 +271,10 @@ def build_summary(session: Session, today: date | None = None) -> Summary:
 
     volume = Decimal("0")
     for session_exercise in exercises:
-        if session_exercise.exercise.tracking_type != Exercise.TrackingType.WEIGHT_REPS:
+        if (
+            session_exercise.exercise.tracking_type != Exercise.TrackingType.WEIGHT_REPS
+            or session_exercise.exercise.primary_muscle.slug == "mobility"
+        ):
             continue
         for log in session_exercise.sets.all():
             if (

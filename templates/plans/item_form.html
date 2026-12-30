@@ -91,7 +91,7 @@
           </p>
 
           <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div x-show="['WEIGHT_REPS','BODYWEIGHT','TIMED','DISTANCE'].includes(tracking)">
+            <div x-show="['WEIGHT_REPS','BODYWEIGHT','TIMED','DISTANCE','COMPLETION'].includes(tracking)">
               <label for="{{ form.target_sets.id_for_label }}" class="mb-1.5 block text-sm font-medium">{{ form.target_sets.label }}</label>
               {{ form.target_sets }}
               {% for error in form.target_sets.errors %}<p class="mt-1.5 text-sm text-error" role="alert">{{ error }}</p>{% endfor %}
@@ -124,6 +124,9 @@
           </div>
           <p class="mt-2 text-[12px] text-base-content/40" x-show="tracking === 'CARDIO'">
             Add a duration, a distance, or both. Cardio always uses one set.
+          </p>
+          <p class="mt-2 text-[12px] text-base-content/40" x-show="tracking === 'COMPLETION'">
+            Sets only, with optional difficulty while running. Rest defaults to 0 seconds.
           </p>
 
           <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">

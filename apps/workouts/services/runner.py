@@ -346,8 +346,14 @@ def add_exercise(
     _ensure_in_progress(session)
     if target_sets < 1:
         raise ValidationError("Use at least one set.")
+    if exercise.tracking_type == Exercise.TrackingType.COMPLETION:
+        rep_min = rep_max = target_seconds = target_distance_m = None
     if rest_seconds is None:
-        rest_seconds = get_settings(session.user).default_rest_seconds
+        rest_seconds = (
+            0
+            if exercise.tracking_type == Exercise.TrackingType.COMPLETION
+            else get_settings(session.user).default_rest_seconds
+        )
     if distance_unit is None:
         distance_unit = exercise.default_distance_unit
     order = session.session_exercises.order_by("-order").values_list("order", flat=True).first()
@@ -365,6 +371,38 @@ def add_exercise(
         rest_seconds=rest_seconds,
     )
     return session_exercise
+
+
+@transaction.atomic
+def mark_all_sets_done(session: Session, session_exercise: SessionExercise) -> int:
+    """Log every remaining planned set as DONE for a ``COMPLETION`` exercise.
+
+    Returns how many sets were created. Already logged sets are untouched, so
+    calling twice never exceeds ``target_sets``.
+    """
+    _ensure_in_progress(session)
+    _ensure_belongs(session, session_exercise)
+    if session_exercise.exercise.tracking_type != Exercise.TrackingType.COMPLETION:
+        raise ValidationError("Mark all sets done is only for Mark done exercises.")
+
+    start = session_exercise.next_set_number
+    now = timezone.now()
+    logs = [
+        SetLog(
+            session_exercise=session_exercise,
+            set_number=number,
+            status=SetLog.Status.DONE,
+            is_extra=number > session_exercise.planned_sets,
+            completed_at=now,
+        )
+        for number in range(start, session_exercise.target_sets + 1)
+    ]
+    if logs:
+        SetLog.objects.bulk_create(logs)
+    # bulk_create does not update a prefetched ``sets`` cache; reload before counting.
+    session_exercise.refresh_from_db()
+    refresh_status(session_exercise)
+    return len(logs)
 
 
 # --- Ordering ---------------------------------------------------------------
@@ -611,8 +649,17 @@ def validate_set_fields(
     """Validate a set payload per tracking type (PRD §8.2).
 
     ``distance`` arrives in the session exercise's display unit and is stored
-    canonically in metres.
+    canonically in metres. ``COMPLETION`` stores only optional difficulty.
     """
+    if tracking_type == Exercise.TrackingType.COMPLETION:
+        return {
+            "weight_lb": None,
+            "reps": None,
+            "duration_seconds": None,
+            "distance_m": None,
+            "difficulty": _integer(data, "difficulty", "difficulty", minimum=1, maximum=10),
+        }
+
     weight = _decimal(data, "weight_lb", "weight")
     reps_label = "steps" if tracking_type == Exercise.TrackingType.DISTANCE else "reps"
     reps = _integer(data, "reps", reps_label, maximum=1000)

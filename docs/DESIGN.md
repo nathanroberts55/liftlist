@@ -182,6 +182,12 @@ Field variants:
 - `TIMED`: "Time (sec)" stepper (step 5) plus optional added weight.
 - `CARDIO`: Duration `mm:ss` and/or distance. Either one satisfies the set; distance accepts any decimal (e.g. `2.48`) and is labelled with the exercise's unit (`Distance (mi)`, `Distance (yd)`, `Distance (m)`).
 - `DISTANCE`: "Distance (mi/yd/m)" first, then "Steps (each way)" (the existing reps stepper), then optional weight. Distance or steps satisfies the set; there is no duration field.
+- `COMPLETION` ("Mark done"): no weight, reps, time, or distance inputs and no steppers. A muted cue card (`bg-base-200/60`, `text-[13px] text-base-content/70`) reads "Tap **Mark done** when you finish this set. Rate how hard it was below if you like — nothing else to enter." Below it sit the shared **How hard? (optional)** 1–10 choice pills, then:
+  1. Primary button (`btn-primary h-14 w-full`) labelled **Mark done** — logs one set and advances (no rest overlay when rest is 0 s).
+  2. Full-width secondary button (`btn-secondary h-12 w-full mt-2`, check icon) labelled **Mark all sets done** in its own form below the primary form — logs all remaining unlogged sets of that Session Exercise as Done without difficulty.
+  3. The usual `+ Add set` / `Skip set` ghost-button row.
+
+  Header shows `Goal N sets` (`target_summary` is `N sets`, followed by `0s rest` by default), `Last:` shows `Done ×N` when there is previous history, and completed rows read `Done` with a `difficulty/10` pill when rated. In the history set editor, `COMPLETION` shows only the optional difficulty number input (`_set_fields.html`); saved rows display `Done`.
 
 The distance unit is a select (`Miles` / `Yards` / `Meters`) on the exercise form and on plan/session item forms (`Exercise default` stays the default choice). The set screen shows the snapshotted unit in the label; it never offers a unit switch mid-set.
 
@@ -270,7 +276,7 @@ Superset groups move as one block. Each row also has ▲▼ buttons as a fallbac
                                    └──────────────────────────────┘
 ```
 
-Item edit sheet fields: exercise, sets, rep min, rep max (or seconds/distance by tracking type), distance unit (for `CARDIO`/`DISTANCE`), rest (sec), notes.
+Item edit sheet fields: exercise, sets, rep min, rep max (or seconds/distance by tracking type), distance unit (for `CARDIO`/`DISTANCE`), rest (sec), notes. For `COMPLETION` items only exercise, sets, rest (pre-filled `0` and auto-set to `0` when a Mark done exercise is chosen, still editable to non-zero), and notes show; a muted 12 px hint below reads "Sets only, with optional difficulty while running. Rest defaults to 0 seconds." Both the plan item form and the session item row behave the same way.
 
 ### 7.8 Plan builder (iPad: enhancement)
 

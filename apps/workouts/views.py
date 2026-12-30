@@ -299,6 +299,18 @@ def session_log_set(request, pk):
 
 
 @require_POST
+def session_mark_all_done(request, pk):
+    """One-tap completion of all remaining sets on a Mark done exercise."""
+    session = _get_session(request.user, pk)
+    session_exercise = _get_session_exercise(session, request.POST.get("exercise"))
+    try:
+        runner.mark_all_sets_done(session, session_exercise)
+    except ValidationError as error:
+        messages.error(request, error.messages[0])
+    return _finish_or_redirect(request, session)
+
+
+@require_POST
 def session_skip_set(request, pk):
     session = _get_session(request.user, pk)
     session_exercise = _get_session_exercise(session, request.POST.get("exercise"))

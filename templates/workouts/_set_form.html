@@ -123,6 +123,10 @@ steppers are progressive enhancement; inputs stay typeable with JavaScript off.
         </div>
       </div>
       <p class="text-[12px] text-base-content/50">Enter a distance, steps, or both.</p>
+    {% elif tracking_type == "COMPLETION" %}
+      <p class="rounded-xl bg-base-200/60 px-3 py-2.5 text-[13px] text-base-content/70">
+        Tap <strong>Mark done</strong> when you finish this set. Rate how hard it was below if you like — nothing else to enter.
+      </p>
     {% endif %}
 
     <fieldset>
@@ -151,9 +155,20 @@ steppers are progressive enhancement; inputs stay typeable with JavaScript off.
       type="submit"
       class="btn btn-primary h-14 min-h-14 w-full text-[17px] font-semibold"
     >
-      {% if save_failed %}Retry save{% else %}Submit{% endif %}
+      {% if save_failed %}Retry save{% elif tracking_type == "COMPLETION" %}Mark done{% else %}Submit{% endif %}
     </button>
   </form>
+
+  {% if tracking_type == "COMPLETION" %}
+    <form method="post" action="{% url 'session_mark_all_done' session.pk %}" hx-post="{% url 'session_mark_all_done' session.pk %}" hx-target="#runner" hx-swap="outerHTML" hx-disabled-elt="find button" class="mt-2">
+      {% csrf_token %}
+      <input type="hidden" name="exercise" value="{{ session_exercise.pk }}">
+      <button type="submit" class="btn btn-secondary h-12 min-h-12 w-full gap-1.5 text-[15px] font-semibold">
+        {% icon "check" css_class="size-4" %}
+        Mark all sets done
+      </button>
+    </form>
+  {% endif %}
 
   <div class="mt-2 grid grid-cols-2 gap-2">
     <form method="post" action="{% url 'session_add_set' session.pk %}" hx-post="{% url 'session_add_set' session.pk %}" hx-target="#runner" hx-swap="outerHTML" hx-disabled-elt="find button">
